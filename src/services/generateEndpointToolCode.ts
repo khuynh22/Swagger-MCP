@@ -7,6 +7,7 @@
 import logger from '../utils/logger.js';
 import { validateMCPSchema, formatValidationErrors } from '../utils/validateMCPSchema.js';
 import { loadSwaggerDefinition } from '../utils/swaggerLoader.js';
+import { getPrimaryAuthConfig, requiresAuth, generateAuthCode } from '../utils/authConfig.js';
 
 // Interface for the function parameters
 export interface GenerateEndpointToolCodeParams {
@@ -51,11 +52,21 @@ async function generateEndpointToolCode(params: GenerateEndpointToolCodeParams):
     // Generate the inputSchema
     const inputSchema = generateInputSchema(swaggerDefinition, endpoint);
 
+    // Get authentication configuration
+    const authConfig = getPrimaryAuthConfig(swaggerDefinition);
+    const endpointRequiresAuth = requiresAuth(endpoint);
+
     // Generate the tool definition
     const toolDefinition = generateToolDefinition(toolName, endpoint, inputSchema);
 
-    // Generate the handler function
-    const handlerFunction = generateHandlerFunction(toolName, method, endpointPath);
+    // Generate the handler function with auth support
+    const handlerFunction = generateHandlerFunction(
+      toolName,
+      method,
+      endpointPath,
+      authConfig,
+      endpointRequiresAuth
+    );
 
     // Combine the tool definition and handler function
     const generatedCode = `${toolDefinition}\n\n${handlerFunction}`;
@@ -686,20 +697,82 @@ export const ${toolName} = {
  * @param toolName The name of the tool
  * @param method The HTTP method of the endpoint
  * @param endpointPath The path of the endpoint
+ * @param authConfig The authentication configuration
+ * @param requiresAuth Whether the endpoint requires authentication
  * @returns The handler function as a string
  */
-function generateHandlerFunction(toolName: string, method: string, endpointPath: string): string {
+function generateHandlerFunction(
+  toolName: string,
+  method: string,
+  endpointPath: string,
+  authConfig: any,
+  requiresAuth: boolean
+): string {
+  const authCode = requiresAuth && authConfig ? generateAuthCode(authConfig) : '// No authentication required';
+
+  // Determine if we need to handle path parameters
+  const hasPathParams = endpointPath.includes('{');
+
   return `
 // Tool handler
 export async function handle${toolName}(input: any) {
   try {
-    // TODO: Implement API call to ${method.toUpperCase()} ${endpointPath}
-    // const response = await apiClient.${method.toLowerCase()}('${endpointPath}', input);
-    
+    // Base URL - should be configured via environment variable
+    const baseUrl = process.env.API_BASE_URL || 'http://localhost:3000';
+
+    // Prepare request headers
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json'
+    };
+
+    // Query parameters
+    const params: Record<string, any> = {};
+
+    // Authentication
+${authCode}
+
+    // Build the endpoint path${hasPathParams ? ' with path parameters' : ''}
+    let path = '${endpointPath}';${hasPathParams ? `
+    // Replace path parameters
+    for (const [key, value] of Object.entries(input)) {
+      path = path.replace(\`{\${key}}\`, encodeURIComponent(String(value)));
+    }` : ''}
+
+    // Build the full URL
+    const url = new URL(path, baseUrl);
+
+    // Add query parameters
+    for (const [key, value] of Object.entries(params)) {
+      url.searchParams.append(key, String(value));
+    }
+
+    // Make the API request
+    // TODO: Install and import axios or use fetch
+    // Example with fetch:
+    /*
+    const response = await fetch(url.toString(), {
+      method: '${method.toUpperCase()}',
+      headers,${method.toLowerCase() !== 'get' && method.toLowerCase() !== 'head' ? `
+      body: JSON.stringify(input)` : ''}
+    });
+
+    if (!response.ok) {
+      throw new Error(\`API request failed: \${response.status} \${response.statusText}\`);
+    }
+
+    const data = await response.json();
+    */
+
     return {
       content: [{
         type: "text",
-        text: JSON.stringify({ success: true, message: "Not implemented yet" }, null, 2)
+        text: JSON.stringify({
+          success: true,
+          message: "Handler implementation needed",
+          endpoint: url.toString(),
+          method: '${method.toUpperCase()}'
+        }, null, 2)
       }]
     };
   } catch (error: any) {
@@ -707,7 +780,8 @@ export async function handle${toolName}(input: any) {
       content: [{
         type: "text",
         text: \`Error: \${error.message}\`
-      }]
+      }],
+      isError: true
     };
   }
 }`;
@@ -725,4 +799,4 @@ function escapeString(str: string): string {
     .replace(/\n/g, '\\n');
 }
 
-export default generateEndpointToolCode; 
+export default generateEndpointToolCode;

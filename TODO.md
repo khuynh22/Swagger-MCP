@@ -1,7 +1,6 @@
 # Swagger MCP - TODO List
 
 ## Current Tasks
-- 🟨 Add support for authentication in generated tool handlers
 - 🟨 Improve error handling in generated tool handlers
 - 🟨 Add support for file uploads and downloads
 - 🟨 Create a web UI for testing generated tool definitions
@@ -15,6 +14,17 @@
 - 🟨 Ensure all generated code is fully typed with TypeScript
 
 ## Completed Tasks
+
+### 12/16/2025
+
+- ✅ Add support for authentication in generated tool handlers
+  - Created comprehensive authentication configuration utility (`src/utils/authConfig.ts`)
+  - Supports API Key, Bearer Token, Basic Auth, and OAuth2 authentication
+  - Automatically detects authentication from Swagger/OpenAPI specs (both 2.0 and 3.0)
+  - Generates authentication code in tool handlers with environment variable support
+  - Added `AUTHENTICATION.md` with complete documentation and examples
+  - Updated `.env.example` with authentication configuration options
+  - Updated README with authentication features
 
 ### 12/03/2025
 

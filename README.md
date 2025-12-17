@@ -12,6 +12,8 @@ An MCP server that connects to a Swagger specification and helps an AI to build 
 - Returns MCP function definitions
 - Generates complete MCP tool definitions with full schema information
 - Includes AI-specific instructions in tool descriptions
+- **Automatic authentication support** - Detects and generates authentication code for API Key, Bearer, Basic, and OAuth2
+- **Environment variable configuration** - Easy setup with `.env` file support
 
 ## Prerequisites
 
@@ -48,6 +50,8 @@ Edit the `.env` file to configure the application:
 - `PORT`: The port on which the server will run (default: 3000)
 - `NODE_ENV`: The environment (development, production, test)
 - `LOG_LEVEL`: Logging level (info, error, debug)
+- `API_BASE_URL`: Base URL for your API (e.g., `http://localhost:3000` or `https://api.example.com`)
+- **Authentication variables**: See [AUTHENTICATION.md](./AUTHENTICATION.md) for details on configuring API keys, bearer tokens, basic auth, or OAuth2
 
 ## Usage
 
@@ -227,6 +231,36 @@ const toolCode = await generateEndpointToolCode({
   singularizeResourceNames: true
 });
 ```
+
+## Authentication Support
+
+Swagger MCP now includes comprehensive authentication support! The generator automatically detects authentication requirements from your Swagger/OpenAPI specification and generates appropriate authentication code in the tool handlers.
+
+### Supported Authentication Types
+
+- **API Key** (header, query, or cookie)
+- **Bearer Token** (JWT or other token-based auth)
+- **Basic Authentication** (username/password)
+- **OAuth 2.0** (access tokens)
+
+### Quick Start
+
+1. **Configure your API credentials** in `.env`:
+```bash
+API_BASE_URL=https://api.example.com
+BEARER_TOKEN=your_token_here
+# Or for API Key:
+API_KEY=your_api_key_here
+```
+
+2. **Generate tool code** - authentication is automatically included:
+```bash
+node build/index.js --swagger-url="https://api.example.com/swagger.json"
+```
+
+3. **Authentication code is generated automatically** in handlers based on your Swagger spec!
+
+For detailed information on configuring and using authentication, see [AUTHENTICATION.md](./AUTHENTICATION.md).
 
 ## License
 

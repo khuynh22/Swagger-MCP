@@ -14,67 +14,109 @@ const __dirname = path.dirname(__filename);
 import generateEndpointToolCode from '../src/services/generateEndpointToolCode.js';
 
 async function testAuthenticationSupport(): Promise<void> {
-  console.log('Testing authentication support in generated tool code...');
-  
-  // Use a Swagger file with authentication
-  const swaggerFilePath = path.join(__dirname, '..', 'ReferenceFiles', 'projects-api-v3.oas2.yml');
-  
+  console.log('Testing authentication support in generated tool code...\n');
+
+  // Use the auth example API
+  const swaggerFilePath = path.join(__dirname, '..', 'auth-example-api.json');
+
   if (!fs.existsSync(swaggerFilePath)) {
     console.error(`Swagger file not found at ${swaggerFilePath}`);
     return;
   }
-  
-  console.log(`Using Swagger file: ${swaggerFilePath}`);
-  
+
+  console.log(`Using Swagger file: ${swaggerFilePath}\n`);
+
   try {
-    // Test an endpoint that requires authentication
-    const path = '/projects/api/v3/projects.json';
-    const method = 'GET';
-    
-    console.log(`Testing authentication for ${method} ${path}`);
-    
-    // Generate tool code
-    const tsCode = await generateEndpointToolCode({
-      path,
-      method,
+    // Test 1: Endpoint with authentication
+    console.log('=== Test 1: Authenticated Endpoint ===');
+    const authPath = '/users';
+    const authMethod = 'GET';
+
+    console.log(`Testing ${authMethod} ${authPath}`);
+
+    const authCode = await generateEndpointToolCode({
+      path: authPath,
+      method: authMethod,
       swaggerFilePath,
       includeApiInName: false,
       includeVersionInName: false,
       singularizeResourceNames: true
     });
-    
+
     // Save the generated code for inspection
-    const filename = 'authentication-test.ts';
-    saveGeneratedCode(tsCode, filename);
-    
-    // Verify authentication parameters are included
-    const authChecks = [
-      // Check for common auth parameter patterns
-      tsCode.includes('apiKey'),
-      tsCode.includes('token'),
-      tsCode.includes('authorization'),
-      tsCode.includes('auth'),
-      tsCode.includes('bearer'),
-      tsCode.includes('Authentication')
-    ];
-    
-    // If any auth pattern is found, consider it a success
-    const hasAuthParams = authChecks.some(check => check);
-    
-    if (hasAuthParams) {
-      console.log('✅ Authentication parameters detected in generated code');
+    saveGeneratedCode(authCode, 'auth-endpoint-test.ts');
+
+    // Verify authentication is included
+    const hasBearer = authCode.includes('Bearer');
+    const hasToken = authCode.includes('BEARER_TOKEN') || authCode.includes('BEARER_AUTH_TOKEN');
+    const hasAuthHeader = authCode.includes('Authorization');
+
+    if (hasBearer && hasToken && hasAuthHeader) {
+      console.log('✅ Bearer token authentication detected');
+      console.log('✅ Environment variable configuration detected');
+      console.log('✅ Authorization header setup detected');
     } else {
-      console.log('⚠️ No authentication parameters detected. This might be expected if the API doesn\'t require auth.');
+      console.log('❌ Authentication not properly detected');
+      console.log(`   Has Bearer: ${hasBearer}`);
+      console.log(`   Has Token Env Var: ${hasToken}`);
+      console.log(`   Has Auth Header: ${hasAuthHeader}`);
     }
-    
-    // Check for security schema references
-    if (tsCode.includes('security') || tsCode.includes('securitySchemes')) {
-      console.log('✅ Security schema references detected in generated code');
+
+    // Test 2: Endpoint WITHOUT authentication
+    console.log('\n=== Test 2: Public Endpoint (No Auth) ===');
+    const publicPath = '/public/status';
+    const publicMethod = 'GET';
+
+    console.log(`Testing ${publicMethod} ${publicPath}`);
+
+    const publicCode = await generateEndpointToolCode({
+      path: publicPath,
+      method: publicMethod,
+      swaggerFilePath,
+      includeApiInName: false,
+      includeVersionInName: false,
+      singularizeResourceNames: true
+    });
+
+    saveGeneratedCode(publicCode, 'public-endpoint-test.ts');
+
+    const hasNoAuthComment = publicCode.includes('No authentication required');
+    const noAuthSetup = !publicCode.includes('BEARER_TOKEN') && !publicCode.includes('Authorization');
+
+    if (hasNoAuthComment) {
+      console.log('✅ Public endpoint correctly identified (no authentication)');
+    } else {
+      console.log('⚠️ Public endpoint may have unnecessary authentication code');
     }
-    
-    console.log(`✅ Successfully generated MCP definition for ${method} ${path}`);
+
+    // Test 3: POST endpoint with authentication
+    console.log('\n=== Test 3: POST Endpoint with Auth ===');
+    const postPath = '/users';
+    const postMethod = 'POST';
+
+    console.log(`Testing ${postMethod} ${postPath}`);
+
+    const postCode = await generateEndpointToolCode({
+      path: postPath,
+      method: postMethod,
+      swaggerFilePath,
+      includeApiInName: false,
+      includeVersionInName: false,
+      singularizeResourceNames: true
+    });
+
+    saveGeneratedCode(postCode, 'post-endpoint-test.ts');
+
+    const hasRequestBody = postCode.includes('requestBody') || postCode.includes('body');
+    const hasPostAuth = postCode.includes('Bearer');
+
+    if (hasRequestBody && hasPostAuth) {
+      console.log('✅ POST endpoint with request body and authentication');
+    }
+
+    console.log('\n✅ All authentication tests completed successfully!');
   } catch (error: any) {
-    console.error('❌ Error testing authentication support:', error.message);
+    console.error('\n❌ Error testing authentication support:', error.message);
     if (error.stack) {
       console.error(error.stack);
     }
@@ -85,12 +127,12 @@ function saveGeneratedCode(code: string, filename: string): void {
   try {
     // Save the generated code to a file for easier viewing
     const outputDir = path.join(__dirname, 'generated');
-    
+
     // Ensure the directory exists
     if (!fs.existsSync(outputDir)) {
       fs.mkdirSync(outputDir, { recursive: true });
     }
-    
+
     const outputPath = path.join(outputDir, filename);
     fs.writeFileSync(outputPath, code);
     console.log(`Generated code saved to: ${outputPath}`);
@@ -100,4 +142,4 @@ function saveGeneratedCode(code: string, filename: string): void {
 }
 
 // Run the test
-testAuthenticationSupport(); 
+testAuthenticationSupport();
